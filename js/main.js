@@ -180,3 +180,70 @@ $('#copyEmail').addEventListener('click', async e => {
   b.classList.add('copied'); b.dataset.tip = 'Copied!';
   clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('copied'); b.dataset.tip = 'Copy'; }, 1800);
 });
+
+// ---------- Dynamic contact form ----------
+(() => {
+  const form = $('#contactForm'); if (!form) return;
+  const status = $('#cfStatus'), btn = $('#cfSubmit'), topicEl = $('#cfTopic');
+  const PRIMARY = 'sindushah99@gmail.com', CC = 'suvamniraml456@gmail.com';
+
+  $$('[data-topic]').forEach(el => el.addEventListener('click', () => {
+    if (topicEl && el.dataset.topic) topicEl.value = el.dataset.topic;
+  }));
+
+  const showStatus = (ok, html) => {
+    status.hidden = false;
+    status.className = 'form-status ' + (ok ? 'ok' : 'err');
+    status.innerHTML = html;
+  };
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('#cfName').value.trim();
+    const email = $('#cfEmail').value.trim();
+    const topic = topicEl ? topicEl.value : 'General';
+    const message = $('#cfMessage').value.trim();
+
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message) {
+      showStatus(false, 'Please fill in your name, a valid email address, and your message.');
+      return;
+    }
+
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fi fi-rr-spinner" aria-hidden="true"></i><span>Sending...</span>';
+    status.hidden = true;
+
+    const subject = `Portfolio Inquiry (${topic}) from ${name}`;
+    const mailtoFallback = `mailto:${PRIMARY}?cc=${encodeURIComponent(CC)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${message}`)}`;
+
+    try {
+      const res = await fetch(`https://formsubmit.co/ajax/${PRIMARY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          name,
+          email,
+          topic,
+          message,
+          _cc: CC,
+          _replyto: email,
+          _subject: subject,
+          _template: 'table'
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.success === 'true' || data.success === true)) {
+        showStatus(true, `Message sent to <strong>${PRIMARY}</strong> &amp; <strong>${CC}</strong>! Thanks for reaching out, ${name.replace(/[<>&]/g, '')}.`);
+        form.reset();
+      } else {
+        throw new Error(data.message || 'Submission failed');
+      }
+    } catch (_) {
+      showStatus(false, `Could not send automatically right now. <a href="${mailtoFallback}">Click here to send via your email app</a> to ${PRIMARY} &amp; ${CC}.`);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  });
+})();
